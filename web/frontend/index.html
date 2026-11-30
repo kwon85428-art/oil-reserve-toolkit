@@ -30,6 +30,16 @@
             });
             const [result, setResult] = useState(null);
             const [loading, setLoading] = useState(false);
+            const [aiLoading, setAiLoading] = useState(false);
+            const [aiAnswer, setAiAnswer] = useState(null);
+            const [aiError, setAiError] = useState(null);
+            const [aiQuestion, setAiQuestion] = useState('');
+            const [showReasoning, setShowReasoning] = useState(false);
+            // 纯静态部署回退：用户自填端点与 Key（存 localStorage，不硬编码）
+            const [llmBaseUrl, setLlmBaseUrl] = useState(localStorage.getItem('llm_base_url') || '');
+            const [llmApiKey, setLlmApiKey] = useState(localStorage.getItem('llm_api_key') || '');
+            const [llmModel, setLlmModel] = useState(localStorage.getItem('llm_model') || 'intern-s2');
+            const [llmConfigMode, setLlmConfigMode] = useState(false);
 
             const calculate = () => {
                 setLoading(true);
@@ -52,6 +62,73 @@
 
             const handleChange = (e) => {
                 setParams({...params, [e.target.name]: parseFloat(e.target.value)});
+            };
+
+            // LLM 分析：优先同源后端代理（key 不出服务端），失败回退直调（用户自填 key）
+            const analyzeWithLLM = async () => {
+                if (!aiQuestion.trim()) return;
+                setAiLoading(true);
+                setAiError(null);
+                setAiAnswer(null);
+                setShowReasoning(false);
+
+                const context = result ? {
+                    评估标准: standard,
+                    隔板临界产量_Q_crit: result.Q_crit_barrier?.toFixed(1) + ' m³/d',
+                    推荐安全配产: result.safe_production_rate?.toFixed(1) + ' m³/d',
+                    水平渗透率_k_h: params.k_h + ' mD',
+                    隔板厚度_h_b: params.h_b + ' m',
+                    原油粘度_mu_o: params.mu_o + ' mPa·s',
+                    生产压差_delta_p: params.delta_p + ' MPa',
+                    垂向渗透率_k_v: params.k_v ? params.k_v + ' mD' : '未输入'
+                } : null;
+
+                // 路径 1：同源后端代理
+                try {
+                    const resp = await fetch('/llm_analyze', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({question: aiQuestion, context, model: llmModel})
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        setAiAnswer(data);
+                        setAiLoading(false);
+                        return;
+                    }
+                } catch (e) { /* 后端不可用，走回退 */ }
+
+                // 路径 2：直调 Intern-Discovery（用户自填端点与 Key）
+                if (!llmBaseUrl || !llmApiKey) {
+                    setLlmConfigMode(true);
+                    setAiError('后端代理不可用。请填写端点与 API Key 后重试（或部署 FastAPI 后端用代理模式）。');
+                    setAiLoading(false);
+                    return;
+                }
+                try {
+                    const resp = await fetch(llmBaseUrl.replace(/\/$/, '') + '/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': 'Bearer ' + llmApiKey,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            model: llmModel,
+                            messages: [
+                                {role: 'system', content: '你是油气田开发工程师的 AI 助手。基于给定的油藏参数和计算结果，用专业、简洁的中文回答问题。'},
+                                {role: 'user', content: (context ? '计算结果上下文：\n' + Object.entries(context).map(([k,v]) => `- ${k}: ${v}`).join('\n') + '\n\n' : '') + '问题：' + aiQuestion}
+                            ],
+                            max_tokens: 800
+                        })
+                    });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    const data = await resp.json();
+                    const msg = data.choices?.[0]?.message || {};
+                    setAiAnswer({answer: msg.content || '', reasoning: msg.reasoning_content || null, model: llmModel});
+                } catch (e) {
+                    setAiError('直调失败：' + e.message);
+                }
+                setAiLoading(false);
             };
 
             return (
@@ -144,6 +221,76 @@
                             </p>
                         </div>
                     )}
+
+                    {/* AI Analysis Panel */}
+                    <div className="bg-white rounded-lg shadow-md p-6 mt-6">
+                        <h2 className="text-xl font-semibold mb-4">🤖 AI 分析（Intern-Discovery）</h2>
+
+                        {llmConfigMode && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
+                                <p className="text-sm text-amber-800 mb-2">后端代理不可用，直调模式需自填端点与 Key（仅存浏览器 localStorage）：</p>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                    <input value={llmBaseUrl} onChange={(e) => setLlmBaseUrl(e.target.value)}
+                                           placeholder="https://discovery-api.intern-ai.org.cn/v1"
+                                           className="p-2 border rounded-lg text-sm" />
+                                    <input value={llmApiKey} onChange={(e) => setLlmApiKey(e.target.value)}
+                                           placeholder="sk-..." type="password"
+                                           className="p-2 border rounded-lg text-sm" />
+                                    <select value={llmModel} onChange={(e) => setLlmModel(e.target.value)}
+                                            className="p-2 border rounded-lg text-sm">
+                                        <option value="intern-s2">intern-s2</option>
+                                        <option value="Agents-A1">Agents-A1</option>
+                                        <option value="Sage-A1.5">Sage-A1.5</option>
+                                        <option value="Sage-S2.1-Flash">Sage-S2.1-Flash</option>
+                                        <option value="qwen3.8-27b">qwen3.8-27b</option>
+                                        <option value="glm-5.3">glm-5.3</option>
+                                        <option value="kimi-k3.1-pro">kimi-k3.1-pro</option>
+                                        <option value="deepseek-v4.1-flash-1017">deepseek-v4.1-flash-1017</option>
+                                    </select>
+                                </div>
+                                <button onClick={() => {
+                                    localStorage.setItem('llm_base_url', llmBaseUrl);
+                                    localStorage.setItem('llm_api_key', llmApiKey);
+                                    localStorage.setItem('llm_model', llmModel);
+                                    setLlmConfigMode(false);
+                                }} className="mt-2 bg-amber-500 text-white px-4 py-1.5 rounded-lg text-sm">
+                                    保存并重试
+                                </button>
+                            </div>
+                        )}
+
+                        <textarea value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)}
+                                  rows={2} placeholder="例：当前配产是否安全？若 k_v 降至 20 mD，安全配产会变成多少？"
+                                  className="w-full p-3 border rounded-lg text-sm mb-3"
+                                  disabled={!result && !llmBaseUrl} />
+                        <button onClick={analyzeWithLLM} disabled={aiLoading || !aiQuestion.trim()}
+                                className="w-full gradient-bg text-white py-3 rounded-lg font-semibold hover:opacity-90 transition disabled:opacity-50">
+                            {aiLoading ? 'AI 分析中...' : 'AI 分析'}
+                        </button>
+
+                        {aiError && <p className="mt-3 text-sm text-red-600">{aiError}</p>}
+                        {aiAnswer && (
+                            <div className="mt-4 border-t pt-4">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-xs text-gray-500">模型：{aiAnswer.model}</span>
+                                    {aiAnswer.reasoning && (
+                                        <button onClick={() => setShowReasoning(!showReasoning)}
+                                                className="text-xs text-indigo-600 hover:underline">
+                                            {showReasoning ? '收起思维链' : '展开思维链'}
+                                        </button>
+                                    )}
+                                </div>
+                                {aiAnswer.reasoning && showReasoning && (
+                                    <pre className="bg-gray-50 p-3 rounded-lg text-xs text-gray-600 whitespace-pre-wrap mb-3">
+                                        {aiAnswer.reasoning}
+                                    </pre>
+                                )}
+                                <div className="prose prose-sm max-w-none">
+                                    <p className="text-gray-800 whitespace-pre-wrap">{aiAnswer.answer}</p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
 
                     {/* Footer */}
                     <footer className="text-center mt-12 text-gray-500 text-sm">

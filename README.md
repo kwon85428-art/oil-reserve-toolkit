@@ -110,6 +110,27 @@ cd web && docker-compose up -d
 | 多标准 NPV | SEC/PRMS/国标三算对比 | ✅ | 🚧 |
 | 双语报告生成 | PDF/Word 导出 | ✅ | 🚧 |
 
+## 🤖 LLM 分析通道（Intern-Discovery）
+
+Web 版内置 AI 分析面板，把计算结果作为上下文转发给上海 AI Lab Intern-Discovery 端点（intern-s2 等 11 个模型，OpenAI 兼容）。
+
+**两种部署形态：**
+
+| 形态 | 调用路径 | Key 位置 |
+|------|---------|---------|
+| FastAPI 后端（推荐） | 前端 → `/llm_analyze`（同源代理） | 服务端环境变量，浏览器不可见 |
+| 纯静态部署（回退） | 前端 → discovery-api 直调 | 浏览器 localStorage，用户自填 |
+
+**后端配置**（复制 `.env.example` 为 `.env`）：
+
+```bash
+DISCOVERY_BASE_URL=https://discovery-api.intern-ai.org.cn/v1
+DISCOVERY_API_KEY=sk-...        # 绝不入 git
+LLM_MODEL=intern-s2            # 默认模型
+```
+
+**实测记录**（2026-11-30）：`POST /llm_analyze` 端到端通过，intern-s2 对「k_v 降至 20 mD 时安全配产如何变化」给出 Chaperon 关系式分析 + 工程建议。注意 intern-s2 是推理模型，响应含 `reasoning_content`（思维链，前端可折叠展示）。
+
 ## 🔗 关联项目
 
 - **[oil-chuliang](https://github.com/kwon85428-art/oil-chuliang)**: 石油储量专题库（制度文本 + 技术谱系）
