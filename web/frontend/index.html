@@ -31,27 +31,15 @@
             const [result, setResult] = useState(null);
             const [loading, setLoading] = useState(false);
 
-            const calculate = async () => {
+            const calculate = () => {
                 setLoading(true);
-                try {
-                    const response = await fetch('http://localhost:8000/critical_rate', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify(params)
-                    });
-                    const data = await response.json();
-                    setResult(data);
-                } catch (error) {
-                    console.error('计算错误:', error);
-                    // Fallback to client-side calculation
-                    const q_crit = calcClientSide(params);
-                    setResult({
-                        Q_crit_barrier: q_crit,
-                        safe_production_rate: q_crit * 0.7
-                    });
-                } finally {
-                    setLoading(false);
-                }
+                // 纯前端计算（自包含，无后端依赖）
+                const q_crit = calcClientSide(params);
+                setResult({
+                    Q_crit_barrier: q_crit,
+                    safe_production_rate: q_crit * 0.7
+                });
+                setLoading(false);
             };
 
             const calcClientSide = (p) => {
@@ -82,6 +70,29 @@
                             <option value="SPE-PRMS">SPE-PRMS (国际通用)</option>
                             <option value="GB/T 19492">中国国标 (GB/T 19492)</option>
                         </select>
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-gray-600">
+                            {standard === 'SEC S-K 1300' && (
+                                <>
+                                    <div className="bg-amber-50 p-2 rounded">折现率：10% 固定</div>
+                                    <div className="bg-amber-50 p-2 rounded">置信度：仅 P90</div>
+                                    <div className="bg-amber-50 p-2 rounded">试采：≥12 个月</div>
+                                </>
+                            )}
+                            {standard === 'SPE-PRMS' && (
+                                <>
+                                    <div className="bg-blue-50 p-2 rounded">折现率：10% 可调</div>
+                                    <div className="bg-blue-50 p-2 rounded">置信度：P90/P50/P10</div>
+                                    <div className="bg-blue-50 p-2 rounded">试采：≥6 个月</div>
+                                </>
+                            )}
+                            {standard === 'GB/T 19492' && (
+                                <>
+                                    <div className="bg-green-50 p-2 rounded">折现率：8%-12%</div>
+                                    <div className="bg-green-50 p-2 rounded">置信度：默认 P50</div>
+                                    <div className="bg-green-50 p-2 rounded">试采：≥36 个月</div>
+                                </>
+                            )}
+                        </div>
                     </div>
 
                     {/* Input Parameters */}
