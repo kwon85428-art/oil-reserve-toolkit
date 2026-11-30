@@ -1,0 +1,12 @@
+{
+  "batchId": "diff-fast-20261130120500",
+  "scanMode": "fast",
+  "command": "diff",
+  "totalFiles": 25,
+  "riskFiles": 2,
+  "totalFindings": 2,
+  "criticalRisk": 0,
+  "highRisk": 0,
+  "mediumRisk": 1,
+  "lowRisk": 1
+}

@@ -1,0 +1,36 @@
+{
+  "product_type": "web",
+  "product_type_code": "web",
+  "product_shape": "web",
+  "product_category": "web",
+  "product_subtype": "FastAPI REST API + 静态前端",
+  "product_shape_decision": "web",
+  "product_shape_evidence_chain": {
+    "evidence": [
+      {
+        "path": "web/backend/app/main.py",
+        "lines": "73-154",
+        "snippet": "@app.get(\"/\") async def root(): ... @app.post(\"/critical_rate\") async def get_critical_rate(params: BarrierParams): ...",
+        "reason": "FastAPI 应用暴露多个 HTTP REST 端点（GET /、POST /critical_rate、POST /decline_forecast、POST /npv_estimate、GET /standards），是典型的 web 服务形态"
+      },
+      {
+        "path": "web/backend/app/main.py",
+        "lines": "156-158",
+        "snippet": "if __name__ == \"__main__\": import uvicorn; uvicorn.run(app, host=\"0.0.0.0\", port=8000)",
+        "reason": "通过 uvicorn 以 HTTP 服务方式监听 0.0.0.0:8000，确认 web 服务端形态"
+      },
+      {
+        "path": "web/docker-compose.yml",
+        "lines": "3-19",
+        "snippet": "services: backend: build: ./backend; ports: - \"8000:8000\"; frontend: image: nginx:alpine; ports: - \"3000:80\"",
+        "reason": "docker-compose 编排 backend (uvicorn) + frontend (nginx) 双服务，典型的 web 前后端部署拓扑"
+      },
+      {
+        "path": "web/frontend/index.html",
+        "lines": "1-148",
+        "snippet": "<!DOCTYPE html> ... React 前端页面，调用后端 API",
+        "reason": "存在浏览器端前端页面，通过 HTTP 调用后端 API，构成完整 web 应用"
+      }
+    ]
+  }
+}

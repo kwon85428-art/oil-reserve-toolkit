@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>代码安全审查报告 - diff-fast-20261130120500</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Spectral:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+        :root {
+            --paper: #f7f2e8;
+            --paper-2: #fcfaf5;
+            --ink: #1b1a17;
+            --muted: #6e665c;
+            --border: #e1d7c6;
+            --accent: #1f3a5f;
+            --accent-soft: rgba(31, 58, 95, 0.16);
+            --high: #b23a2f;
+            --critical: #7b1a1a;
+            --medium: #d08a27;
+            --low: #2f7e59;
+            --shadow: 0 24px 60px rgba(17, 14, 10, 0.18);
+            --mono: "JetBrains Mono", "Fira Code", monospace;
+            --display: "Chakra Petch", "Trebuchet MS", sans-serif;
+            --body: "Spectral", "Noto Serif SC", "Songti SC", serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--body);
+            color: var(--ink);
+            background-color: #fff;
+            padding: 32px;
+            line-height: 1.6;
+        }
+
+        .report {
+            max-width: 1280px;
+            margin: 0 auto;
+            background: var(--paper-2);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 36px;
+            box-shadow: var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .report[data-risk="critical"] {
+            --accent: var(--critical);
+            --accent-soft: rgba(123, 26, 26, 0.14);
+        }
+
+        .report[data-risk="high"] {
+            --accent: var(--high);
+            --accent-soft: rgba(178, 58, 47, 0.14);
+        }
+
+        .report[data-risk="medium"] {
+            --accent: var(--medium);
+            --accent-soft: rgba(208, 138, 39, 0.16);
+        }
+
+        .report[data-risk="low"] {
+            --accent: var(--low);
+            --accent-soft: rgba(47, 126, 89, 0.16);
+        }
+
+        .report[data-risk="clean"] {
+            --accent: var(--low);
+            --accent-soft: rgba(47, 126, 89, 0.16);
+        }
+
+        .report[data-risk="failed"] {
+            --accent: var(--high);
+            --accent-soft: rgba(178, 58, 47, 0.18);
+        }
+
+        .report-header {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 32px;
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 24px;
+            margin-bottom: 28px;
+        }
+
+        .kicker {
+            font-family: var(--display);
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            font-size: 0.72rem;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            font-family: var(--display);
+            font-size: 2.4rem;
+            margin: 0 0 8px;
+        }
+
+        .subtitle {
+            margin: 0 0 20px;
+            color: var(--muted);
+            font-size: 1rem;
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px 20px;
+            font-size: 0.9rem;
+        }
+
+        .meta-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .meta-label {
+            color: var(--muted);
+            font-size: 0.75rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            font-family: var(--display);
+        }
+
+        .meta-value {
+            font-weight: 600;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .metric {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            text-align: center;
+            box-shadow: 0 8px 18px rgba(24, 19, 13, 0.08);
+        }
+
+        .metric-value {
+            font-family: var(--display);
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .metric-label {
+            color: var(--muted);
+            font-size: 0.85rem;
+        }
+
+        .metric.high .metric-value { color: var(--high); }
+        .metric.critical .metric-value { color: var(--critical); }
+        .metric.medium .metric-value { color: var(--medium); }
+        .metric.low .metric-value { color: var(--low); }
+
+        .metric.clickable {
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .metric.clickable:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 28px rgba(24, 19, 13, 0.15);
+        }
+
+        .section-title {
+            font-family: var(--display);
+            font-size: 1.5rem;
+            margin: 0 0 14px;
+            border-left: 4px solid var(--accent);
+            padding-left: 12px;
+        }
+
+        .section-title.section-title-lg {
+            font-size: 1.9rem;
+            margin-bottom: 18px;
+        }
+
+        .section-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 28px;
+        }
+
+        .card {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 10px 24px rgba(24, 19, 13, 0.08);
+        }
+
+        section.card + section.card {
+            margin-top: 28px;
+        }
+
+        .product-shape-card {
+            margin-bottom: 28px;
+        }
+
+        .card-header {
+            font-family: var(--display);
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+            color: var(--ink);
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .data-table th {
+            font-family: var(--display);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+        }
+
+        .data-table th.sortable {
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            padding-right: 24px;
+            transition: color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .data-table th.sortable:hover {
+            color: var(--ink);
+            background-color: var(--accent-soft);
+        }
+
+        .data-table th.sortable::after {
+            content: '⇅';
+            position: absolute;
+            right: 8px;
+            opacity: 0.4;
+            font-size: 0.7rem;
+        }
+
+        .data-table th.sortable.asc::after {
+            content: '↑';
+            opacity: 1;
+            color: var(--accent);
+        }
+
+        .data-table th.sortable.desc::after {
+            content: '↓';
+            opacity: 1;
+            color: var(--accent);
+        }
+
+        .data-table tbody tr:nth-child(even) {
+            background: rgba(247, 242, 232, 0.6);
+        }
+
+        .data-table tbody tr.issue-row {
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .data-table tbody tr.issue-row:hover {
+            background: var(--accent-soft);
+        }
+
+        .issue-card.highlight {
+            animation: highlight-pulse 2s ease-out;
+        }
+
+        @keyframes highlight-pulse {
+            0% {
+                box-shadow: 0 0 0 4px var(--accent);
+            }
+            100% {
+                box-shadow: 0 8px 20px rgba(24, 19, 13, 0.08);
+            }
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-box {
+            background: var(--paper-2);
+            border-radius: 18px;
+            max-width: 780px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 24px 64px rgba(24, 19, 13, 0.25);
+            position: relative;
+            animation: modal-in 0.25s ease-out;
+        }
+
+        @keyframes modal-in {
+            from { opacity: 0; transform: translateY(16px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .modal-close {
+            position: sticky;
+            top: 0;
+            display: flex;
+            justify-content: flex-end;
+            padding: 12px 16px 0;
+            z-index: 1;
+        }
+
+        .modal-close-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 50%;
+            background: var(--border);
+            color: var(--ink);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .modal-close-btn:hover {
+            background: var(--muted);
+            color: #fff;
+        }
+
+        .modal-body {
+            padding: 4px 24px 24px;
+        }
+
+        .modal-body .issue-card {
+            margin-bottom: 0;
+            box-shadow: none;
+        }
+
+        .mono {
+            font-family: var(--mono);
+            font-size: 0.82rem;
+        }
+
+        .empty-state {
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        .issues-block {
+            margin: 40px 0 32px;
+        }
+
+        .group-title {
+            font-family: var(--display);
+            font-size: 1.1rem;
+            margin: 20px 0 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .issue-card {
+            border: 1px solid var(--border);
+            border-left: 6px solid var(--accent);
+            border-radius: 14px;
+            padding: 16px 18px;
+            background: #fff;
+            margin-bottom: 16px;
+            box-shadow: 0 8px 20px rgba(24, 19, 13, 0.08);
+        }
+
+        .issue-card.issue-critical {
+            border-left-color: var(--critical);
+            background: #fff2f0;
+        }
+
+        .issue-card.issue-high {
+            border-left-color: var(--high);
+            background: #fff6f4;
+        }
+
+        .issue-card.issue-medium {
+            border-left-color: var(--medium);
+            background: #fff8ea;
+        }
+
+        .issue-card.issue-low {
+            border-left-color: var(--low);
+            background: #f4fbf7;
+        }
+
+        .issue-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .issue-type {
+            font-family: var(--display);
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        .issue-id {
+            display: inline-block;
+            margin-right: 8px;
+            padding: 1px 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--paper);
+            color: var(--accent);
+            font-size: 0.82rem;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
+        .issue-info {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 14px;
+            font-size: 0.9rem;
+        }
+
+        .issue-info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .issue-info-label {
+            font-family: var(--display);
+            color: #1a1a1a;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .issue-section {
+            margin-bottom: 14px;
+        }
+
+        .issue-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .issue-section-title {
+            font-family: var(--display);
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin-bottom: 4px;
+        }
+
+        .issue-desc {
+            margin: 0;
+            line-height: 1.7;
+        }
+
+        .issue-desc-section {
+            margin: 0 0 8px 0;
+            line-height: 1.7;
+        }
+
+        .issue-desc-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .issue-desc-section strong {
+            color: var(--ink);
+            margin-right: 4px;
+        }
+
+        .issue-code {
+            margin: 0;
+            padding: 14px;
+            background: #1f1c18;
+            color: #f5efe6;
+            border-radius: 10px;
+            font-family: var(--mono);
+            font-size: 0.82rem;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+
+        .issue-code-fixed {
+            background: #1a2e1a;
+            border-color: var(--low);
+        }
+
+        .issue-recommendation {
+            background: #e8f5e9;
+            border-left: 4px solid var(--low);
+            padding: 12px 14px;
+            border-radius: 10px;
+        }
+
+        .issue-recommendation p {
+            margin: 0 0 8px;
+        }
+
+        .issue-recommendation p:last-child {
+            margin-bottom: 0;
+        }
+
+        .severity-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-family: var(--display);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #fff;
+            background: var(--accent);
+        }
+
+        .severity-critical { background: var(--critical); }
+        .severity-high { background: var(--high); }
+        .severity-medium { background: var(--medium); }
+        .severity-low { background: var(--low); }
+
+        .zero-day-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            font-family: var(--display);
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #fff;
+            background: linear-gradient(135deg, #6b21a8, #9333ea);
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+
+        /* 单漏洞调用链流程图 */
+        .attack-call-chain {
+            display: flex;
+            flex-direction: column;
+            padding: 10px 12px;
+            background: #f9f7f3;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .chain-node {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-family: var(--mono);
+            font-size: 0.82rem;
+            line-height: 1.5;
+        }
+
+        .chain-node-source {
+            background: rgba(31, 58, 95, 0.10);
+            border-left: 3px solid var(--accent);
+        }
+
+        .chain-node-prop {
+            background: rgba(0, 0, 0, 0.04);
+            border-left: 3px solid var(--border);
+            margin-left: 16px;
+        }
+
+        .chain-node-sink {
+            background: rgba(178, 58, 47, 0.10);
+            border-left: 3px solid var(--high);
+        }
+
+        .chain-node-label {
+            flex-shrink: 0;
+            font-family: var(--display);
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-top: 2px;
+            white-space: nowrap;
+        }
+
+        .chain-node-source .chain-node-label {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .chain-node-prop .chain-node-label {
+            background: var(--muted);
+            color: #fff;
+        }
+
+        .chain-node-sink .chain-node-label {
+            background: var(--high);
+            color: #fff;
+        }
+
+        .chain-node-text {
+            word-break: break-all;
+            color: var(--ink);
+        }
+
+        .chain-arrow {
+            text-align: left;
+            color: var(--muted);
+            font-size: 0.9rem;
+            line-height: 1;
+            padding: 3px 0 3px 22px;
+            user-select: none;
+        }
+
+        .chain-trace-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-family: var(--display);
+            background: var(--accent-soft);
+            color: var(--accent);
+            margin-left: 6px;
+            vertical-align: middle;
+            font-weight: 600;
+        }
+
+        .poc-content {
+            padding: 8px 0;
+        }
+        .poc-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            font-family: var(--display);
+            margin-bottom: 6px;
+        }
+        .poc-badge.poc-yes {
+            background: rgba(220, 38, 38, 0.12);
+            color: #dc2626;
+        }
+        .poc-badge.poc-conditional {
+            background: rgba(217, 119, 6, 0.12);
+            color: #d97706;
+        }
+        .poc-badge.poc-no {
+            background: rgba(100, 116, 139, 0.15);
+            color: #475569;
+        }
+        .poc-meta {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin: 4px 0 2px;
+        }
+        .poc-no-reason {
+            color: #475569;
+            font-style: italic;
+        }
+        .poc-pre {
+            margin: 2px 0 6px 18px;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        .advice {
+            background: var(--accent-soft);
+            border-left: 4px solid var(--accent);
+            padding: 12px 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+
+        .advice-title {
+            font-family: var(--display);
+            font-size: 0.85rem;
+            margin-bottom: 6px;
+        }
+
+        .code-stack {
+            display: grid;
+            gap: 12px;
+        }
+
+        .code-block {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0;
+            overflow: hidden;
+            background: #1f1c18;
+        }
+
+        .code-block summary {
+            cursor: pointer;
+            padding: 10px 12px;
+            font-family: var(--display);
+            color: #f5efe6;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .code-block pre {
+            margin: 0;
+            padding: 14px;
+            color: #f5efe6;
+            font-family: var(--mono);
+            font-size: 0.82rem;
+            overflow-x: auto;
+        }
+
+        .inline-details summary {
+            cursor: pointer;
+            font-family: var(--display);
+            font-size: 0.8rem;
+        }
+
+        .inline-details pre {
+            margin-top: 8px;
+            background: #1f1c18;
+            color: #f5efe6;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+        }
+
+        .filter-tags {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .filter-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--ink);
+            font-family: var(--display);
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .filter-tag:hover {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .filter-tag.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .filter-tag-label {
+            display: inline-block;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+        }
+
+        .verification-guide-section {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 8px;
+        }
+
+        .verification-guide-content {
+            margin-top: 8px;
+        }
+
+        .verification-steps-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .verification-step {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            transition: border-color 0.2s ease;
+        }
+
+        .verification-step:hover {
+            border-color: #94a3b8;
+        }
+
+        .verification-step-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 4px;
+        }
+
+        .verification-step-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 56px;
+            height: 22px;
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border-radius: 11px;
+            letter-spacing: 0.04em;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .verification-step-desc {
+            color: #334155;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            flex: 1;
+        }
+
+        .verification-command {
+            background: #1e293b;
+            color: #22d3ee;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+            font-size: 12.5px;
+            overflow-x: auto;
+            margin: 8px 0 0 0;
+            white-space: pre-wrap;
+            word-break: break-all;
+            line-height: 1.6;
+        }
+
+        .verification-note {
+            font-size: 0.82rem;
+            color: #64748b;
+            margin-top: 12px;
+            padding: 8px 12px;
+            border-left: 3px solid #0ea5e9;
+            background: #f0f9ff;
+            border-radius: 0 4px 4px 0;
+        }
+
+        .report-footer {
+            margin-top: 32px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        @media (max-width: 980px) {
+            body { padding: 20px; }
+            .report { padding: 24px; }
+            .report-header {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 720px) {
+            h1 { font-size: 2rem; }
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media print {
+            body {
+                background: #fff;
+                padding: 0;
+            }
+            .report {
+                box-shadow: none;
+                border: none;
+                padding: 0;
+            }
+            .issue-card {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="report" data-risk="medium">
+        <header class="report-header">
+            <div class="header-main">
+                <h1>代码安全审查报告</h1>
+                <p class="subtitle">oil-reserve-toolkit · 25 个扫描文件 · 2 个风险文件</p>
+                <div class="meta-grid">
+                    <div class="meta-item">
+                        <span class="meta-label">生成时间</span>
+                        <span class="meta-value">2026-11-30 12:09:46</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">项目名称</span>
+                        <span class="meta-value">oil-reserve-toolkit</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">审计批次</span>
+                        <span class="meta-value">diff-fast-20261130120500</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">代码分支</span>
+                        <span class="meta-value">master</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">扫描模式</span>
+                        <span class="meta-value">极速扫描</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">项目类型</span>
+                        <span class="meta-value">web</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">生成状态</span>
+                        <span class="meta-value">成功</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        
+
+        
+        <section class="card product-shape-card">
+            <div class="card-header">产品形态证据链</div>
+            <p><strong>结论：</strong>web</p>
+            <p><strong>判断说明：</strong>web</p>
+            <div><strong>实际举证：</strong><ul><li><div><strong>位置：</strong><span class="mono">web/backend/app/main.py:73-154</span></div><div><strong>片段：</strong><span class="mono">@app.get(&quot;/&quot;) async def root(): ... @app.post(&quot;/critical_rate&quot;) async def get_critical_rate(params: BarrierParams): ...</span></div><div><strong>依据：</strong>FastAPI 应用暴露多个 HTTP REST 端点（GET /、POST /critical_rate、POST /decline_forecast、POST /npv_estimate、GET /standards），是典型的 web 服务形态</div></li><li><div><strong>位置：</strong><span class="mono">web/backend/app/main.py:156-158</span></div><div><strong>片段：</strong><span class="mono">if __name__ == &quot;__main__&quot;: import uvicorn; uvicorn.run(app, host=&quot;0.0.0.0&quot;, port=8000)</span></div><div><strong>依据：</strong>通过 uvicorn 以 HTTP 服务方式监听 0.0.0.0:8000，确认 web 服务端形态</div></li><li><div><strong>位置：</strong><span class="mono">web/docker-compose.yml:3-19</span></div><div><strong>片段：</strong><span class="mono">services: backend: build: ./backend; ports: - &quot;8000:8000&quot;; frontend: image: nginx:alpine; ports: - &quot;3000:80&quot;</span></div><div><strong>依据：</strong>docker-compose 编排 backend (uvicorn) + frontend (nginx) 双服务，典型的 web 前后端部署拓扑</div></li><li><div><strong>位置：</strong><span class="mono">web/frontend/index.html:1-148</span></div><div><strong>片段：</strong><span class="mono">&lt;!DOCTYPE html&gt; ... React 前端页面，调用后端 API</span></div><div><strong>依据：</strong>存在浏览器端前端页面，通过 HTTP 调用后端 API，构成完整 web 应用</div></li></ul></div>
+        </section>
+    
+
+        <section class="metrics-grid">
+            <div class="metric clickable" onclick="filterRiskTable('high')">
+                <div class="metric-value">0</div>
+                <div class="metric-label">高置信度风险</div>
+            </div>
+            <div class="metric clickable" onclick="filterRiskTable('all')">
+                <div class="metric-value">2</div>
+                <div class="metric-label">风险总数</div>
+            </div>
+            <div class="metric critical clickable" onclick="filterRiskTableByLevel('critical')">
+                <div class="metric-value">0</div>
+                <div class="metric-label">严重风险</div>
+            </div>
+            <div class="metric high clickable" onclick="filterRiskTableByLevel('high')">
+                <div class="metric-value">0</div>
+                <div class="metric-label">高危风险</div>
+            </div>
+            <div class="metric medium clickable" onclick="filterRiskTableByLevel('medium')">
+                <div class="metric-value">1</div>
+                <div class="metric-label">中等风险</div>
+            </div>
+            <div class="metric low clickable" onclick="filterRiskTableByLevel('low')">
+                <div class="metric-value">1</div>
+                <div class="metric-label">低危风险</div>
+            </div>
+        </section>
+
+        <section class="section-grid">
+            <div class="card">
+                <div class="card-header">风险类型分布</div>
+                <div class="table-scroll">
+                    <table class="data-table" id="risk-type-table">
+                        <thead>
+                            <tr>
+                                <th class="sortable" data-sort="string" onclick="sortTable(this, 0)">风险类型</th>
+                                <th class="sortable" data-sort="number" onclick="sortTable(this, 1)">数量</th>
+                                <th class="sortable" data-sort="severity" onclick="sortTable(this, 2)">严重程度</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            
+            <tr>
+                <td>高危组件漏洞</td>
+                <td>1</td>
+                <td><span class="severity-pill severity-medium">中</span></td>
+            </tr>
+        
+            <tr>
+                <td>调试与备份不安全配置</td>
+                <td>1</td>
+                <td><span class="severity-pill severity-low">低</span></td>
+            </tr>
+        
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" id="risk-list-section">
+            <div class="card-header">风险列表</div>
+            <div class="filter-tags">
+                <button class="filter-tag active" data-filter="high" onclick="filterRiskTable('high')">
+                    <span class="filter-tag-label">高置信度</span>
+                </button>
+                <button class="filter-tag" data-filter="all" onclick="filterRiskTable('all')">
+                    <span class="filter-tag-label">全部</span>
+                </button>
+                <button class="filter-tag" data-filter="level-critical" onclick="filterRiskTableByLevel('critical')">
+                    <span class="filter-tag-label">严重</span>
+                </button>
+                <button class="filter-tag" data-filter="level-high" onclick="filterRiskTableByLevel('high')">
+                    <span class="filter-tag-label">高危</span>
+                </button>
+                <button class="filter-tag" data-filter="level-medium" onclick="filterRiskTableByLevel('medium')">
+                    <span class="filter-tag-label">中危</span>
+                </button>
+                <button class="filter-tag" data-filter="level-low" onclick="filterRiskTableByLevel('low')">
+                    <span class="filter-tag-label">低危</span>
+                </button>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table" id="risk-list-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable" data-sort="string" onclick="sortTable(this, 0)">编号</th>
+                            <th class="sortable" data-sort="string" onclick="sortTable(this, 1)">文件</th>
+                            <th class="sortable" data-sort="string" onclick="sortTable(this, 2)">风险类型</th>
+                            <th class="sortable" data-sort="severity" onclick="sortTable(this, 3)">级别</th>
+                            <th class="sortable" data-sort="number" onclick="sortTable(this, 4)">行号</th>
+                            <th class="sortable" data-sort="number" onclick="sortTable(this, 5)">置信度</th>
+                            <th class="sortable" data-sort="string" onclick="sortTable(this, 6)">描述</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+            <tr class="issue-row" data-issue-id="DF20261130120500-000" data-confidence="all" data-severity="medium" onclick="openIssueModal(&quot;DF20261130120500-000&quot;)">
+                <td><span class="mono">DF20261130120500-000</span></td>
+                <td><span class="mono">web/backend/requirements.txt</span></td>
+                <td title="高危组件漏洞">高危组件漏洞</td>
+                <td><span class="severity-pill severity-medium">中</span></td>
+                <td><span class="mono">4</span></td>
+                <td>85</td>
+                <td>web/backend/requirements.txt 第 4 行锁定了 python-multipart==0.0.6。该版本存在 CVE-2024-24762（GHSA-qf9m-vfgh-m389）：攻击者可通过构造特殊的 multipart/form-data 请求触发解析器拒绝服务，修复版本为 0.0.7。本项目后端未使用任何 form 端点（仅 JSON body），实际触发面有限，但依赖版本仍落后于安全修复。</td>
+            </tr>
+        
+            <tr class="issue-row" data-issue-id="DF20261130120500-001" data-confidence="all" data-severity="low" onclick="openIssueModal(&quot;DF20261130120500-001&quot;)">
+                <td><span class="mono">DF20261130120500-001</span></td>
+                <td><span class="mono">web/docker-compose.yml</span></td>
+                <td title="调试与备份不安全配置">调试与备份不安全配置</td>
+                <td><span class="severity-pill severity-low">低</span></td>
+                <td><span class="mono">10</span></td>
+                <td>80</td>
+                <td>web/docker-compose.yml 第 10 行 command 中带有 --reload 标志：uvicorn 在生产容器中启用文件监视热重载，会额外消耗资源、每次重载重启 worker 造成请求抖动，且文件监视器扩大了容器内可被触发的攻击面。该配置属于开发环境习惯，不适合生产部署。</td>
+            </tr>
+        
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="issues-block">
+            <h2 class="section-title section-title-lg">详细风险列表</h2>
+            <h3 class="group-title">🔴 严重风险</h3>
+            <p class="empty-state">暂无严重风险。</p>
+            <h3 class="group-title">🟠 高危风险</h3>
+            <p class="empty-state">暂无高危风险。</p>
+            <h3 class="group-title">🟡 中危风险</h3>
+            
+        <article class="issue-card issue-medium" id="issue-DF20261130120500-000">
+            <header class="issue-head">
+                <div class="issue-type" title="高危组件漏洞"><span class="issue-id mono">DF20261130120500-000</span>高危组件漏洞</div>
+                <span class="severity-pill severity-medium">中</span>
+            </header>
+            <div class="issue-body">
+                <div class="issue-info">
+                    <div class="issue-info-item"><span class="issue-info-label">位置:</span><span class="mono">web/backend/requirements.txt: 4</span></div>
+                    <div class="issue-info-item"><span class="issue-info-label">置信度:</span><span class="mono">85</span></div>
+                </div>
+                <div class="issue-section">
+                    <div class="issue-section-title">风险描述:</div>
+                    <div class="issue-desc"><p class="issue-desc-section">web/backend/requirements.txt 第 4 行锁定了 python-multipart==0.0.6。该版本存在 CVE-2024-24762（GHSA-qf9m-vfgh-m389）：攻击者可通过构造特殊的 multipart/form-data 请求触发解析器拒绝服务，修复版本为 0.0.7。本项目后端未使用任何 form 端点（仅 JSON body），实际触发面有限，但依赖版本仍落后于安全修复。</p></div>
+                </div>
+                
+        <div class="issue-section">
+            <div class="issue-section-title">调用链路:</div>
+            <div class="attack-call-chain">
+            <div class="chain-node chain-node-source">
+                <span class="chain-node-label">入口</span>
+                <span class="chain-node-text">远程攻击者向后端 8000 端口发送构造的 multipart 请求</span>
+            </div>
+            <div class="chain-arrow">↓</div>
+            <div class="chain-node chain-node-prop">
+                <span class="chain-node-label">传播</span>
+                <span class="chain-node-text">python-multipart 0.0.6 解析器处理异常</span>
+            </div>
+            <div class="chain-arrow">↓</div>
+            <div class="chain-node chain-node-sink">
+                <span class="chain-node-label">危险点</span>
+                <span class="chain-node-text">触发拒绝服务（本项目中因无 form 端点而难以直达，需先引入 form 路由才可能被利用）</span>
+            </div>
+            </div>
+        </div>
+        
+                
+                
+        <div class="issue-section verification-guide-section">
+            <div class="issue-section-title">漏洞验证指引:</div>
+            <div class="verification-guide-content">
+                <div class="verification-steps-list">
+                    
+                <div class="verification-step">
+                    <div class="verification-step-header">
+                        <span class="verification-step-number">步骤 1</span>
+                        <span class="verification-step-desc">查看风险代码位置</span>
+                    </div>
+                    <pre class="verification-command"><code>sed -n &#x27;1,9p&#x27; web/backend/requirements.txt</code></pre>
+                </div>
+            
+                </div>
+                <p class="verification-note">请在授权的安全测试环境中执行验证。</p>
+            </div>
+        </div>
+    
+                
+            <div class="issue-section">
+                <div class="issue-section-title">风险代码:</div>
+                <pre class="issue-code"><code>python-multipart:0.0.6</code></pre>
+            </div>
+        
+                
+            <div class="issue-section">
+                <div class="issue-section-title">修复建议:</div>
+                <div class="issue-recommendation"><p>将 python-multipart 升级至 &gt;= 0.0.7（建议直接用 FastAPI 官方推荐写法 python-multipart&gt;=0.0.7），并定期用 pip-audit / safety 扫描依赖漏洞。</p></div>
+            </div>
+        
+                
+            </div>
+        </article>
+    
+            <h3 class="group-title">🟢 低危风险</h3>
+            
+        <article class="issue-card issue-low" id="issue-DF20261130120500-001">
+            <header class="issue-head">
+                <div class="issue-type" title="调试与备份不安全配置"><span class="issue-id mono">DF20261130120500-001</span>调试与备份不安全配置</div>
+                <span class="severity-pill severity-low">低</span>
+            </header>
+            <div class="issue-body">
+                <div class="issue-info">
+                    <div class="issue-info-item"><span class="issue-info-label">位置:</span><span class="mono">web/docker-compose.yml: 10</span></div>
+                    <div class="issue-info-item"><span class="issue-info-label">置信度:</span><span class="mono">80</span></div>
+                </div>
+                <div class="issue-section">
+                    <div class="issue-section-title">风险描述:</div>
+                    <div class="issue-desc"><p class="issue-desc-section">web/docker-compose.yml 第 10 行 command 中带有 --reload 标志：uvicorn 在生产容器中启用文件监视热重载，会额外消耗资源、每次重载重启 worker 造成请求抖动，且文件监视器扩大了容器内可被触发的攻击面。该配置属于开发环境习惯，不适合生产部署。</p></div>
+                </div>
+                
+        <div class="issue-section">
+            <div class="issue-section-title">调用链路:</div>
+            <div class="attack-call-chain">
+            <div class="chain-node chain-node-source">
+                <span class="chain-node-label">入口</span>
+                <span class="chain-node-text">容器运行时 --reload 持续监视文件系统</span>
+            </div>
+            <div class="chain-arrow">↓</div>
+            <div class="chain-node chain-node-prop">
+                <span class="chain-node-label">传播</span>
+                <span class="chain-node-text">每次代码变更触发 worker 重启</span>
+            </div>
+            <div class="chain-arrow">↓</div>
+            <div class="chain-node chain-node-sink">
+                <span class="chain-node-label">危险点</span>
+                <span class="chain-node-text">生产请求中断；文件监视进程扩大了运行时攻击面</span>
+            </div>
+            </div>
+        </div>
+        
+                
+                
+        <div class="issue-section verification-guide-section">
+            <div class="issue-section-title">漏洞验证指引:</div>
+            <div class="verification-guide-content">
+                <div class="verification-steps-list">
+                    
+                <div class="verification-step">
+                    <div class="verification-step-header">
+                        <span class="verification-step-number">步骤 1</span>
+                        <span class="verification-step-desc">查看风险代码位置</span>
+                    </div>
+                    <pre class="verification-command"><code>sed -n &#x27;5,15p&#x27; web/docker-compose.yml</code></pre>
+                </div>
+            
+                </div>
+                <p class="verification-note">请在授权的安全测试环境中执行验证。</p>
+            </div>
+        </div>
+    
+                
+            <div class="issue-section">
+                <div class="issue-section-title">风险代码:</div>
+                <pre class="issue-code"><code>docker-compose:dev-reload</code></pre>
+            </div>
+        
+                
+            <div class="issue-section">
+                <div class="issue-section-title">修复建议:</div>
+                <div class="issue-recommendation"><p>移除 --reload 标志（生产用 uvicorn app.main:app --host 0.0.0.0 --port 8000），开发环境用独立 compose override 文件管理热重载配置。</p></div>
+            </div>
+        
+                
+            </div>
+        </article>
+    
+        </section>
+
+        <div class="modal-overlay" id="issueModal" onclick="closeIssueModal()">
+            <div class="modal-box" onclick="event.stopPropagation()">
+                <div class="modal-close"><button class="modal-close-btn" onclick="closeIssueModal()">&times;</button></div>
+                <div class="modal-body" id="issueModalBody"></div>
+            </div>
+        </div>
+
+        <footer class="report-footer">
+            <div>内容由 AI 生成，仅供参考</div>
+        </footer>
+    </div>
+    <script>
+        function openIssueModal(issueId) {
+            var source = document.getElementById('issue-' + issueId);
+            if (!source) return;
+            var body = document.getElementById('issueModalBody');
+            while (body.firstChild) body.removeChild(body.firstChild);
+            var clone = source.cloneNode(true);
+            clone.removeAttribute('id');
+            body.appendChild(clone);
+            document.getElementById('issueModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeIssueModal() {
+            document.getElementById('issueModal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeIssueModal();
+        });
+
+        function sortTable(header, columnIndex) {
+            const table = header.closest('table');
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const sortType = header.dataset.sort || 'string';
+            
+            // Severity order mapping (critical > high > medium > low)
+            const severityOrder = {
+                '严重': 4, 'critical': 4, 'CRITICAL': 4,
+                '高': 3, 'high': 3, 'HIGH': 3,
+                '中': 2, 'medium': 2, 'MEDIUM': 2,
+                '低': 1, 'low': 1, 'LOW': 1
+            };
+            
+            // Check if already sorted and determine direction
+            const isAsc = header.classList.contains('asc');
+            const direction = isAsc ? -1 : 1;
+            
+            // Remove sort classes from all headers in this table
+            table.querySelectorAll('th.sortable').forEach(th => {
+                th.classList.remove('asc', 'desc');
+            });
+            
+            // Add appropriate class to current header
+            header.classList.add(isAsc ? 'desc' : 'asc');
+            
+            // Sort rows
+            rows.sort((a, b) => {
+                const aCell = a.cells[columnIndex];
+                const bCell = b.cells[columnIndex];
+                
+                if (!aCell || !bCell) return 0;
+                
+                let aVal = aCell.textContent.trim();
+                let bVal = bCell.textContent.trim();
+                
+                if (sortType === 'number') {
+                    aVal = parseFloat(aVal) || 0;
+                    bVal = parseFloat(bVal) || 0;
+                    return (aVal - bVal) * direction;
+                } else if (sortType === 'severity') {
+                    aVal = severityOrder[aVal] || 0;
+                    bVal = severityOrder[bVal] || 0;
+                    return (aVal - bVal) * direction;
+                } else {
+                    return aVal.localeCompare(bVal, 'zh-CN') * direction;
+                }
+            });
+            
+            // Re-append sorted rows
+            rows.forEach(row => tbody.appendChild(row));
+        }
+
+        function filterRiskTable(filterType, scroll) {
+            const table = document.getElementById('risk-list-table');
+            const rows = table.querySelectorAll('tbody tr');
+            const filterButtons = document.querySelectorAll('.filter-tag');
+
+            // 更新按钮状态（同时清除 level 过滤的 active 状态）
+            filterButtons.forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.filter === filterType) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // 过滤行
+            rows.forEach(row => {
+                const confidence = row.dataset.confidence;
+                if (filterType === 'high') {
+                    row.style.display = confidence === 'high' ? '' : 'none';
+                } else {
+                    row.style.display = '';
+                }
+            });
+
+            // 滚动到风险列表
+            if (scroll !== false) {
+                document.getElementById('risk-list-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function filterRiskTableByLevel(level) {
+            const table = document.getElementById('risk-list-table');
+            const rows = table.querySelectorAll('tbody tr');
+            const filterButtons = document.querySelectorAll('.filter-tag');
+
+            // 更新按钮状态（同时清除 confidence 过滤的 active 状态）
+            filterButtons.forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.filter === 'level-' + level) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // 按风险级别过滤
+            rows.forEach(row => {
+                const severity = row.dataset.severity;
+                row.style.display = severity === level ? '' : 'none';
+            });
+
+            // 滚动到风险列表
+            document.getElementById('risk-list-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        
+        // 页面加载时初始化过滤（默认显示高置信度）
+        document.addEventListener('DOMContentLoaded', function() {
+            filterRiskTable('high', false);
+        });
+    </script>
+    <script id="security-scan-report-data" type="application/json">{"pluginName": "security-scan", "pluginVersion": "3.5.14", "project_type": "web", "productCategory": "web", "productSubtype": "FastAPI REST API + 静态前端", "productShape": "web", "productShapeDecision": "web", "productShapeEvidenceChain": {"evidence": [{"path": "web/backend/app/main.py", "lines": "73-154", "snippet": "@app.get(\"/\") async def root(): ... @app.post(\"/critical_rate\") async def get_critical_rate(params: BarrierParams): ...", "reason": "FastAPI 应用暴露多个 HTTP REST 端点（GET /、POST /critical_rate、POST /decline_forecast、POST /npv_estimate、GET /standards），是典型的 web 服务形态"}, {"path": "web/backend/app/main.py", "lines": "156-158", "snippet": "if __name__ == \"__main__\": import uvicorn; uvicorn.run(app, host=\"0.0.0.0\", port=8000)", "reason": "通过 uvicorn 以 HTTP 服务方式监听 0.0.0.0:8000，确认 web 服务端形态"}, {"path": "web/docker-compose.yml", "lines": "3-19", "snippet": "services: backend: build: ./backend; ports: - \"8000:8000\"; frontend: image: nginx:alpine; ports: - \"3000:80\"", "reason": "docker-compose 编排 backend (uvicorn) + frontend (nginx) 双服务，典型的 web 前后端部署拓扑"}, {"path": "web/frontend/index.html", "lines": "1-148", "snippet": "<!DOCTYPE html> ... React 前端页面，调用后端 API", "reason": "存在浏览器端前端页面，通过 HTTP 调用后端 API，构成完整 web 应用"}]}, "scanMode": "极速扫描", "auditBatchId": "diff-fast-20261130120500", "scanTime": "2026-11-30 12:04:40", "generatedAt": "2026-11-30 12:09:46", "codeBranch": "master", "projectName": "oil-reserve-toolkit", "success": true, "earlyExitReason": "", "skipDetail": "", "riskStatistics": {"highConfidenceRisk": 0, "totalRisk": 2, "criticalRisk": 0, "highRisk": 0, "mediumRisk": 1, "lowRisk": 1, "scanFiles": 25, "riskFiles": 2}, "findings": [{"findingId": "DF20261130120500-000", "riskType": "高危组件漏洞", "severity": "medium", "filePath": "web/backend/requirements.txt", "lineNumber": 4, "confidence": 85, "title": "python-multipart 0.0.6 存在已知拒绝服务漏洞 (CVE-2024-24762)", "description": "web/backend/requirements.txt 第 4 行锁定了 python-multipart==0.0.6。该版本存在 CVE-2024-24762（GHSA-qf9m-vfgh-m389）：攻击者可通过构造特殊的 multipart/form-data 请求触发解析器拒绝服务，修复版本为 0.0.7。本项目后端未使用任何 form 端点（仅 JSON body），实际触发面有限，但依赖版本仍落后于安全修复。", "attackScenario": "", "recommendation": "将 python-multipart 升级至 >= 0.0.7（建议直接用 FastAPI 官方推荐写法 python-multipart>=0.0.7），并定期用 pip-audit / safety 扫描依赖漏洞。", "riskCode": "python-multipart:0.0.6", "fixedCode": "", "sourceAgent": "light-inline", "auditedBy": [], "discoveryMethod": "", "verificationStatus": "inline-verified", "challengeVerdict": "", "traceMethod": "", "confidenceBreakdown": {}, "confidenceCeiling": "", "confidenceCeilingReason": "", "defenses": [], "attackPayload": "", "attackChain": "远程攻击者向后端 8000 端口发送构造的 multipart 请求 → python-multipart 0.0.6 解析器处理异常 → 触发拒绝服务（本项目中因无 form 端点而难以直达，需先引入 form 路由才可能被利用）", "callChain": [], "component": "", "currentVersion": "", "fixedVersion": "", "cve": "", "cwe": "CWE-400", "source": "", "reasoning": "", "dependencyFile": "", "manifestFile": "", "mergedId": "", "isZeroDay": false, "humanReviewRequired": false, "originalSeverity": ""}, {"findingId": "DF20261130120500-001", "riskType": "调试与备份不安全配置", "severity": "low", "filePath": "web/docker-compose.yml", "lineNumber": 10, "confidence": 80, "title": "生产编排中启用 uvicorn --reload 热重载（开发模式配置）", "description": "web/docker-compose.yml 第 10 行 command 中带有 --reload 标志：uvicorn 在生产容器中启用文件监视热重载，会额外消耗资源、每次重载重启 worker 造成请求抖动，且文件监视器扩大了容器内可被触发的攻击面。该配置属于开发环境习惯，不适合生产部署。", "attackScenario": "", "recommendation": "移除 --reload 标志（生产用 uvicorn app.main:app --host 0.0.0.0 --port 8000），开发环境用独立 compose override 文件管理热重载配置。", "riskCode": "docker-compose:dev-reload", "fixedCode": "", "sourceAgent": "light-inline", "auditedBy": [], "discoveryMethod": "", "verificationStatus": "inline-verified", "challengeVerdict": "", "traceMethod": "", "confidenceBreakdown": {}, "confidenceCeiling": "", "confidenceCeilingReason": "", "defenses": [], "attackPayload": "", "attackChain": "容器运行时 --reload 持续监视文件系统 → 每次代码变更触发 worker 重启 → 生产请求中断；文件监视进程扩大了运行时攻击面", "callChain": [], "component": "", "currentVersion": "", "fixedVersion": "", "cve": "", "cwe": "CWE-489", "source": "", "reasoning": "", "dependencyFile": "", "manifestFile": "", "mergedId": "", "isZeroDay": false, "humanReviewRequired": false, "originalSeverity": ""}], "files": [{"issues": 1}, {"issues": 1}]}</script>
+</body>
+</html>

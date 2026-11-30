@@ -1,0 +1,10 @@
+{
+  "reportedAt": "2026-11-30T04:08:51.995311+00:00",
+  "count": 1,
+  "violations": [
+    {
+      "agent": "light-inline",
+      "error": "finding from light-inline contains legacy field name(s): riskConfidence→confidence. All findings MUST use canonical camelCase schema only (see references/contracts/output-schemas.md)."
+    }
+  ]
+}

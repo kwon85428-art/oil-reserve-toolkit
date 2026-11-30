@@ -1,0 +1,57 @@
+{
+  "mergedAt": "2026-11-30T04:09:33.969704+00:00",
+  "totalFindings": 2,
+  "byRiskType": {
+    "vulnerable-dependency": 1,
+    "debuggable-backup-enabled": 1
+  },
+  "bySeverity": {
+    "critical": 0,
+    "high": 0,
+    "medium": 1,
+    "low": 1
+  },
+  "deduplicatedCount": 0,
+  "discardedCount": 0,
+  "loadedAgents": [
+    "light-inline"
+  ],
+  "staleAgents": [],
+  "session": null,
+  "findings": [
+    {
+      "riskType": "高危组件漏洞",
+      "filePath": "web/backend/requirements.txt",
+      "lineNumber": 4,
+      "severity": "medium",
+      "verificationStatus": "inline-verified",
+      "riskCode": "python-multipart:0.0.6",
+      "cwe": "CWE-400",
+      "title": "python-multipart 0.0.6 存在已知拒绝服务漏洞 (CVE-2024-24762)",
+      "description": "web/backend/requirements.txt 第 4 行锁定了 python-multipart==0.0.6。该版本存在 CVE-2024-24762（GHSA-qf9m-vfgh-m389）：攻击者可通过构造特殊的 multipart/form-data 请求触发解析器拒绝服务，修复版本为 0.0.7。本项目后端未使用任何 form 端点（仅 JSON body），实际触发面有限，但依赖版本仍落后于安全修复。",
+      "attackChain": "远程攻击者向后端 8000 端口发送构造的 multipart 请求 → python-multipart 0.0.6 解析器处理异常 → 触发拒绝服务（本项目中因无 form 端点而难以直达，需先引入 form 路由才可能被利用）",
+      "recommendation": "将 python-multipart 升级至 >= 0.0.7（建议直接用 FastAPI 官方推荐写法 python-multipart>=0.0.7），并定期用 pip-audit / safety 扫描依赖漏洞。",
+      "confidence": 85,
+      "fixedCode": "",
+      "findingId": "DF20261130120500-000",
+      "sourceAgent": "light-inline"
+    },
+    {
+      "riskType": "调试与备份不安全配置",
+      "filePath": "web/docker-compose.yml",
+      "lineNumber": 10,
+      "severity": "low",
+      "verificationStatus": "inline-verified",
+      "riskCode": "docker-compose:dev-reload",
+      "cwe": "CWE-489",
+      "title": "生产编排中启用 uvicorn --reload 热重载（开发模式配置）",
+      "description": "web/docker-compose.yml 第 10 行 command 中带有 --reload 标志：uvicorn 在生产容器中启用文件监视热重载，会额外消耗资源、每次重载重启 worker 造成请求抖动，且文件监视器扩大了容器内可被触发的攻击面。该配置属于开发环境习惯，不适合生产部署。",
+      "attackChain": "容器运行时 --reload 持续监视文件系统 → 每次代码变更触发 worker 重启 → 生产请求中断；文件监视进程扩大了运行时攻击面",
+      "recommendation": "移除 --reload 标志（生产用 uvicorn app.main:app --host 0.0.0.0 --port 8000），开发环境用独立 compose override 文件管理热重载配置。",
+      "confidence": 80,
+      "fixedCode": "",
+      "findingId": "DF20261130120500-001",
+      "sourceAgent": "light-inline"
+    }
+  ]
+}
