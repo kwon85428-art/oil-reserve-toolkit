@@ -129,7 +129,24 @@ DISCOVERY_API_KEY=sk-...        # 绝不入 git
 LLM_MODEL=intern-s2            # 默认模型
 ```
 
-**实测记录**（2026-11-30）：`POST /llm_analyze` 端到端通过，intern-s2 对「k_v 降至 20 mD 时安全配产如何变化」给出 Chaperon 关系式分析 + 工程建议。注意 intern-s2 是推理模型，响应含 `reasoning_content`（思维链，前端可折叠展示）。
+**实测记录**(2026-11-30):`POST /llm_analyze` 端到端通过,intern-s2 对「k_v 降至 20 mD 时安全配产如何变化」给出 Chaperon 关系式分析 + 工程建议。注意 intern-s2 是推理模型,响应含 `reasoning_content`(思维链,前端可折叠展示)。
+
+**Python SDK 用法**(批量/可编程场景):
+
+```python
+from reserve_calc.llm import LLMAnalyzer
+
+llm = LLMAnalyzer()   # key 读环境变量 DISCOVERY_API_KEY
+r = llm.analyze("k_v 降到 20 mD 安全配产如何变化?",
+                context={"Q_crit": "11857.9 m3/d", "k_v": "45 mD"})
+print(r.answer, r.reasoning)          # 回答 + 思维链
+
+# 批量 + 敏感性汇总
+llm.batch_analyze([{"question": ...}, {"question": ...}])
+llm.sensitivity_summary({"k_v": [20, 45], "delta_p": [3, 5]})
+```
+
+内置推理模型两坑的处理:6000 token 预算起步、空正文自动加倍重试;`reasoning_content` 单独解析。测试:`python/tests/test_llm.py`(离线 3 组 + 有 key 时真实调用)。
 
 ## 🔗 关联项目
 
